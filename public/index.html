@@ -9,28 +9,17 @@
 </head>
 
 <body>
-
     <main class="home-container">
         <h1 id="titulo-principal">WhatZap 2</h1>
+        <p>Autenticação segura via OAuth2 / OpenID Connect (PKCE)</p>
 
-        <form id="auth-form">
-            <div class="input-group">
-                <label for="login">Login</label>
-                <input type="text" id="login" required>
-            </div>
-            <div class="input-group">
-                <label for="senha">Senha</label>
-                <input type="password" id="senha" required>
-            </div>
+        <div class="button-group">
+            <button type="button" id="google-login-btn">Entrar com Google</button>
+        </div>
 
-            <div class="button-group">
-                <button type="button" id="login-btn">Entrar</button>
-                <button type="button" id="register-btn">Cadastrar</button>
-            </div>
-        </form>
         <p id="auth-message"></p>
     </main>
+    <script src="js/home_script.js"></script>
 </body>
-<script src="js/home_script.js"></script>
 
 </html>

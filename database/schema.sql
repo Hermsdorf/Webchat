@@ -1,12 +1,13 @@
--- Tabela para armazenar os usuários e suas credenciais
 CREATE TABLE usuarios (
     id SERIAL PRIMARY KEY,
-    username VARCHAR(50) UNIQUE NOT NULL,
-    pswrd VARCHAR(255) NOT NULL,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    email VARCHAR(255) UNIQUE,
+    google_sub VARCHAR(255) UNIQUE,
+    pswrd VARCHAR(255), -- Opcional para usuários autenticados via OAuth2
     nick VARCHAR(50) NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'moderator', 'admin')),
     public_key TEXT
 );
-
 
 CREATE TABLE salas (
     id SERIAL PRIMARY KEY,

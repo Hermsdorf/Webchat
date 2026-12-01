@@ -38,22 +38,23 @@ document.addEventListener('DOMContentLoaded', async () =>
     const chatOut = document.getElementById("chat_out");
     const sendBtn = document.getElementById("sendbt");
     const quitBtn = document.getElementById("quit-chat");
-    const nickname = sessionStorage.getItem('nickname');
     const roomName = sessionStorage.getItem('nomeSala');
-    const authToken = sessionStorage.getItem('authToken');
-    const logoutBtn = document.getElementById('logout');
-
-    if (!nickname || !roomName || !authToken)
-    {
+    const meRes = await fetch('/api/me');
+    if (!meRes.ok || !roomName) {
         window.location.href = '/index.html';
         return;
     }
+    const currentUser = await meRes.json();
+    const nickname = currentUser.nick;
 
     document.getElementById("sidebar-title").textContent = `Bem-vindo, ${nickname}`;
+    document.getElementById("nickname-display").textContent = nickname;
+    document.getElementById("user-id-display").textContent = `${currentUser.id} (${currentUser.role})`;
     document.getElementById("boas-vindas").textContent = `Sala: ${roomName}`;
 
+    // Conexão WebSocket sem ?token= na URL (usa o cookie HttpOnly)
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const socket = new WebSocket(`${protocol}://${window.location.host}?token=${authToken}`);
+    const socket = new WebSocket(`${protocol}://${window.location.host}`);
 
     socket.onopen = function ()
     {
@@ -154,15 +155,12 @@ document.addEventListener('DOMContentLoaded', async () =>
     });
 
     if (quitBtn) quitBtn.addEventListener("click", () => window.location.href = 'lobby.html');
-    if (logoutBtn)
-    {
-        logoutBtn.addEventListener('click', (event) =>
-        {
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', async (event) => {
             event.preventDefault();
             if (socket.readyState === WebSocket.OPEN) socket.close();
+            await fetch('/auth/logout', { method: 'POST' });
             sessionStorage.clear();
-            localStorage.removeItem('privateKey');
-            console.log('Sessão encerrada.');
             window.location.href = '/index.html';
         });
     }
