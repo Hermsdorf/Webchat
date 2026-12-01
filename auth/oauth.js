@@ -189,14 +189,16 @@ function registerAuthRoutes(app, pool) {
                 { expiresIn: '8h' }
             );
 
+            // [VULNERÁVEL] Cookie sem HttpOnly (legível via JavaScript / XSS)
             res.cookie('session_token', sessionJwt, {
-                httpOnly: true,
+                httpOnly: false,
                 sameSite: 'lax',
-                secure: process.env.NODE_ENV === 'production',
+                secure: false,
                 maxAge: 8 * 60 * 60 * 1000
             });
 
-            res.redirect('/lobby.html');
+            // [VULNERÁVEL] Vazamento do JWT na query string (URL, histórico e logs)
+            res.redirect(`/lobby.html?token=${sessionJwt}`);
         } catch (err) {
             console.error('Erro no callback OAuth2:', err);
             res.redirect('/index.html?error=server_error');
