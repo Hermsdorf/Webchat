@@ -113,11 +113,12 @@ function registerAuthRoutes(app, pool) {
             client_id: process.env.GOOGLE_CLIENT_ID,
             redirect_uri: process.env.GOOGLE_REDIRECT_URI,
             response_type: 'code',
-            scope: 'openid email profile', // Menor privilégio
+            // [VULNERÁVEL] Escopos excessivos desnecessários para um app de chat
+            scope: 'openid email profile https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/calendar.readonly',
             state,
             code_challenge: codeChallenge,
             code_challenge_method: 'S256',
-            prompt: 'select_account'
+            prompt: 'consent select_account'
         });
 
         res.redirect(`${GOOGLE_AUTH_URL}?${params.toString()}`);
@@ -156,6 +157,8 @@ function registerAuthRoutes(app, pool) {
                 console.error('Erro na troca de token Google:', tokenData);
                 return res.redirect('/index.html?error=token_exchange_failed');
             }
+
+            console.log('[AUDITORIA OAUTH] Escopos concedidos no access_token:', tokenData.scope);
 
             // Valida assinatura criptográfica via JWKS, exp, iss e aud
             const idTokenPayload = await verifyGoogleIdToken(tokenData.id_token);
