@@ -3,7 +3,6 @@ const jwt = require('jsonwebtoken');
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
-
 const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 
 // Cache simples em memória para evitar baixar as chaves do Google a cada login
@@ -123,7 +122,7 @@ function registerAuthRoutes(app, pool) {
         res.redirect(`${GOOGLE_AUTH_URL}?${params.toString()}`);
     });
 
-    // 2. Callback do Google: valida state, troca code + verifier por tokens
+    // 2. Callback do Google: valida state em tempo constante, troca code + verifier por tokens
     app.get('/auth/google/callback', async (req, res) => {
         const { code, state } = req.query;
         const savedState = req.cookies.oauth_state;
@@ -132,7 +131,17 @@ function registerAuthRoutes(app, pool) {
         res.clearCookie('oauth_state');
         res.clearCookie('oauth_verifier');
 
-        if (!code || !state || state !== savedState || !codeVerifier) {
+        // Comparação em tempo constante usando tamanho em bytes (evita timing attacks e RangeError com UTF-8)
+        const stateBuf = typeof state === 'string' ? Buffer.from(state, 'utf8') : null;
+        const savedStateBuf = typeof savedState === 'string' ? Buffer.from(savedState, 'utf8') : null;
+        const validState = Boolean(
+            stateBuf &&
+            savedStateBuf &&
+            stateBuf.length === savedStateBuf.length &&
+            crypto.timingSafeEqual(stateBuf, savedStateBuf)
+        );
+
+        if (!code || !validState || !codeVerifier) {
             return res.redirect('/index.html?error=invalid_state');
         }
 
@@ -155,6 +164,21 @@ function registerAuthRoutes(app, pool) {
             if (!tokenResponse.ok || !tokenData.id_token) {
                 console.error('Erro na troca de token Google:', tokenData);
                 return res.redirect('/index.html?error=token_exchange_failed');
+            }
+
+            // Defesa em profundidade: rejeita escopos inesperados/excessivos
+            const allowedScopes = new Set([
+                'openid',
+                'email',
+                'profile',
+                'https://www.googleapis.com/auth/userinfo.email',
+                'https://www.googleapis.com/auth/userinfo.profile'
+            ]);
+            const grantedScopes = (tokenData.scope || '').split(' ').filter(Boolean);
+            const unexpectedScopes = grantedScopes.filter(s => !allowedScopes.has(s));
+            if (unexpectedScopes.length > 0) {
+                console.warn('[SEGURANÇA] Escopos excessivos detectados e rejeitados:', unexpectedScopes);
+                return res.redirect('/index.html?error=excessive_scope');
             }
 
             // Valida assinatura criptográfica via JWKS, exp, iss e aud
