@@ -94,50 +94,28 @@ function requireRole(...allowedRoles) {
 
 // Registra as rotas OAuth2/OIDC no Express
 function registerAuthRoutes(app, pool) {
-    // 1. Inicia o Authorization Code Flow + PKCE
+    // 1. Inicia o Authorization Code Flow [VULNERÁVEL: sem state e sem PKCE]
     app.get('/auth/google', (req, res) => {
-        const state = generateState();
-        const { codeVerifier, codeChallenge } = generatePKCE();
-
-        const cookieOpts = {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            maxAge: 10 * 60 * 1000 // 10 minutos
-        };
-
-        res.cookie('oauth_state', state, cookieOpts);
-        res.cookie('oauth_verifier', codeVerifier, cookieOpts);
-
         const params = new URLSearchParams({
             client_id: process.env.GOOGLE_CLIENT_ID,
             redirect_uri: process.env.GOOGLE_REDIRECT_URI,
             response_type: 'code',
-            scope: 'openid email profile', // Menor privilégio
-            state,
-            code_challenge: codeChallenge,
-            code_challenge_method: 'S256',
+            scope: 'openid email profile',
             prompt: 'select_account'
         });
 
         res.redirect(`${GOOGLE_AUTH_URL}?${params.toString()}`);
     });
 
-    // 2. Callback do Google: valida state, troca code + verifier por tokens
+    // 2. Callback do Google [VULNERÁVEL: sem validação de state nem code_verifier]
     app.get('/auth/google/callback', async (req, res) => {
-        const { code, state } = req.query;
-        const savedState = req.cookies.oauth_state;
-        const codeVerifier = req.cookies.oauth_verifier;
+        const { code } = req.query;
 
-        res.clearCookie('oauth_state');
-        res.clearCookie('oauth_verifier');
-
-        if (!code || !state || state !== savedState || !codeVerifier) {
-            return res.redirect('/index.html?error=invalid_state');
+        if (!code) {
+            return res.redirect('/index.html?error=missing_code');
         }
 
         try {
-            // Troca do authorization_code + code_verifier no back-channel (HTTPS)
             const tokenResponse = await fetch(GOOGLE_TOKEN_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -145,7 +123,6 @@ function registerAuthRoutes(app, pool) {
                     client_id: process.env.GOOGLE_CLIENT_ID,
                     client_secret: process.env.GOOGLE_CLIENT_SECRET,
                     code,
-                    code_verifier: codeVerifier,
                     grant_type: 'authorization_code',
                     redirect_uri: process.env.GOOGLE_REDIRECT_URI
                 })
