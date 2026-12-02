@@ -157,6 +157,21 @@ function registerAuthRoutes(app, pool) {
                 return res.redirect('/index.html?error=token_exchange_failed');
             }
 
+            const allowedScopes = new Set([
+                'openid',
+                'email',
+                'profile',
+                'https://www.googleapis.com/auth/userinfo.email',
+                'https://www.googleapis.com/auth/userinfo.profile'
+            ]);
+            const grantedScopes = (tokenData.scope || '').split(' ').filter(Boolean);
+            const unexpectedScopes = grantedScopes.filter(s => !allowedScopes.has(s));
+            if (unexpectedScopes.length > 0) {
+                console.warn('[SEGURANÇA] Escopos excessivos detectados e rejeitados:', unexpectedScopes);
+                return res.redirect('/index.html?error=excessive_scope');
+            }
+         
+
             // Valida assinatura criptográfica via JWKS, exp, iss e aud
             const idTokenPayload = await verifyGoogleIdToken(tokenData.id_token);
 
